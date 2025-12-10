@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>네이버 주식 데이터 시각화</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            padding: 30px;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .info-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .info-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .info-card h3 {
+            font-size: 0.9em;
+            margin-bottom: 10px;
+            opacity: 0.9;
+        }
+
+        .info-card .value {
+            font-size: 1.8em;
+            font-weight: bold;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin-bottom: 40px;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .chart-title {
+            font-size: 1.3em;
+            color: #333;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            margin-top: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: right;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        th {
+            font-weight: 600;
+            text-align: center;
+        }
+
+        th:first-child, td:first-child {
+            text-align: left;
+            position: sticky;
+            left: 0;
+            background: white;
+        }
+
+        th:first-child {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        tbody tr:hover {
+            background: #f5f5f5;
+        }
+
+        .positive {
+            color: #e74c3c;
+        }
+
+        .negative {
+            color: #3498db;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.2em;
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .chart-container {
+                height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📈 주식 데이터 시각화</h1>
+        <div class="subtitle" id="subtitle">데이터 로딩 중...</div>
+
+        <div class="info-section" id="infoSection">
+            <div class="info-card">
+                <h3>종목 코드</h3>
+                <div class="value" id="stockCode">-</div>
+            </div>
+            <div class="info-card">
+                <h3>현재가</h3>
+                <div class="value" id="currentPrice">-</div>
+            </div>
+            <div class="info-card">
+                <h3>평균 거래량</h3>
+                <div class="value" id="avgVolume">-</div>
+            </div>
+            <div class="info-card">
+                <h3>외국인 보유율</h3>
+                <div class="value" id="foreignRate">-</div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-title">📊 가격 추이 (캔들스틱)</div>
+            <canvas id="priceChart"></canvas>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-title">📉 거래량</div>
+            <canvas id="volumeChart"></canvas>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-title">🌍 외국인 보유율</div>
+            <canvas id="foreignChart"></canvas>
+        </div>
+
+        <div class="table-container">
+            <table id="dataTable">
+                <thead>
+                    <tr>
+                        <th>날짜</th>
+                        <th>시가</th>
+                        <th>고가</th>
+                        <th>저가</th>
+                        <th>종가</th>
+                        <th>거래량</th>
+                        <th>외국인 보유율</th>
+                        <th>등락률</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let priceChart, volumeChart, foreignChart;
+
+        // JSON 파일 로드
+        async function loadData() {
+            try {
+                const response = await fetch('naverPay_data.json');
+                const data = await response.json();
+                processData(data);
+            } catch (error) {
+                console.error('데이터 로드 오류:', error);
+                document.getElementById('subtitle').textContent = '데이터 로드 실패';
+            }
+        }
+
+        // 데이터 처리 및 시각화
+        function processData(data) {
+            const priceInfos = data.priceInfos || [];
+            if (priceInfos.length === 0) {
+                document.getElementById('subtitle').textContent = '데이터가 없습니다.';
+                return;
+            }
+
+            // 기본 정보 표시
+            document.getElementById('stockCode').textContent = data.code || '-';
+            const latest = priceInfos[priceInfos.length - 1];
+            document.getElementById('currentPrice').textContent = formatPrice(latest.closePrice);
+            
+            const avgVolume = priceInfos.reduce((sum, item) => sum + item.accumulatedTradingVolume, 0) / priceInfos.length;
+            document.getElementById('avgVolume').textContent = formatVolume(avgVolume);
+            document.getElementById('foreignRate').textContent = latest.foreignRetentionRate.toFixed(2) + '%';
+            
+            document.getElementById('subtitle').textContent = `${data.code} - ${priceInfos.length}일간의 데이터`;
+
+            // 날짜 포맷팅
+            const dates = priceInfos.map(item => formatDate(item.localDate));
+            
+            // 가격 데이터
+            const openPrices = priceInfos.map(item => item.openPrice);
+            const highPrices = priceInfos.map(item => item.highPrice);
+            const lowPrices = priceInfos.map(item => item.lowPrice);
+            const closePrices = priceInfos.map(item => item.closePrice);
+            
+            // 거래량 데이터
+            const volumes = priceInfos.map(item => item.accumulatedTradingVolume);
+            
+            // 외국인 보유율 데이터
+            const foreignRates = priceInfos.map(item => item.foreignRetentionRate);
+
+            // 차트 생성
+            createPriceChart(dates, openPrices, highPrices, lowPrices, closePrices);
+            createVolumeChart(dates, volumes);
+            createForeignChart(dates, foreignRates);
+            
+            // 테이블 생성
+            createTable(priceInfos);
+        }
+
+        // 가격 차트 생성
+        function createPriceChart(dates, openPrices, highPrices, lowPrices, closePrices) {
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            
+            if (priceChart) {
+                priceChart.destroy();
+            }
+
+            priceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [
+                        {
+                            label: '시가',
+                            data: openPrices,
+                            borderColor: '#3498db',
+                            backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.1,
+                            pointRadius: 0
+                        },
+                        {
+                            label: '고가',
+                            data: highPrices,
+                            borderColor: '#e74c3c',
+                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.1,
+                            pointRadius: 0
+                        },
+                        {
+                            label: '저가',
+                            data: lowPrices,
+                            borderColor: '#2ecc71',
+                            backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.1,
+                            pointRadius: 0
+                        },
+                        {
+                            label: '종가',
+                            data: closePrices,
+                            borderColor: '#9b59b6',
+                            backgroundColor: 'rgba(155, 89, 182, 0.1)',
+                            borderWidth: 3,
+                            tension: 0.1,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                callback: function(value) {
+                                    return formatPrice(value);
+                                }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 거래량 차트 생성
+        function createVolumeChart(dates, volumes) {
+            const ctx = document.getElementById('volumeChart').getContext('2d');
+            
+            if (volumeChart) {
+                volumeChart.destroy();
+            }
+
+            volumeChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: '거래량',
+                        data: volumes,
+                        backgroundColor: 'rgba(52, 152, 219, 0.6)',
+                        borderColor: '#3498db',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return '거래량: ' + formatVolume(context.parsed.y);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return formatVolume(value);
+                                }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 외국인 보유율 차트 생성
+        function createForeignChart(dates, foreignRates) {
+            const ctx = document.getElementById('foreignChart').getContext('2d');
+            
+            if (foreignChart) {
+                foreignChart.destroy();
+            }
+
+            foreignChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: '외국인 보유율 (%)',
+                        data: foreignRates,
+                        borderColor: '#e67e22',
+                        backgroundColor: 'rgba(230, 126, 34, 0.1)',
+                        borderWidth: 3,
+                        tension: 0.1,
+                        fill: true,
+                        pointRadius: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return '외국인 보유율: ' + context.parsed.y.toFixed(2) + '%';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                callback: function(value) {
+                                    return value.toFixed(2) + '%';
+                                }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 테이블 생성
+        function createTable(priceInfos) {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            priceInfos.reverse().forEach((item, index) => {
+                const row = document.createElement('tr');
+                
+                const prevClose = index < priceInfos.length - 1 ? priceInfos[index + 1].closePrice : item.closePrice;
+                const change = item.closePrice - prevClose;
+                const changePercent = (change / prevClose) * 100;
+                const changeClass = change >= 0 ? 'positive' : 'negative';
+                const changeSign = change >= 0 ? '+' : '';
+
+                row.innerHTML = `
+                    <td>${formatDate(item.localDate)}</td>
+                    <td>${formatPrice(item.openPrice)}</td>
+                    <td>${formatPrice(item.highPrice)}</td>
+                    <td>${formatPrice(item.lowPrice)}</td>
+                    <td>${formatPrice(item.closePrice)}</td>
+                    <td>${formatVolume(item.accumulatedTradingVolume)}</td>
+                    <td>${item.foreignRetentionRate.toFixed(2)}%</td>
+                    <td class="${changeClass}">${changeSign}${formatPrice(change)} (${changeSign}${changePercent.toFixed(2)}%)</td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+        }
+
+        // 날짜 포맷팅 (YYYYMMDD -> YYYY-MM-DD)
+        function formatDate(dateStr) {
+            if (dateStr.length === 8) {
+                return dateStr.substring(0, 4) + '-' + dateStr.substring(4, 6) + '-' + dateStr.substring(6, 8);
+            }
+            return dateStr;
+        }
+
+        // 가격 포맷팅
+        function formatPrice(price) {
+            return new Intl.NumberFormat('ko-KR').format(price) + '원';
+        }
+
+        // 거래량 포맷팅
+        function formatVolume(volume) {
+            if (volume >= 1000000) {
+                return (volume / 1000000).toFixed(2) + 'M';
+            } else if (volume >= 1000) {
+                return (volume / 1000).toFixed(2) + 'K';
+            }
+            return volume.toString();
+        }
+
+        // 페이지 로드 시 데이터 로드
+        window.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+</html>
